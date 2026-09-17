@@ -50,5 +50,6 @@ exclude:
   - Rakefile
   - README.md
   - tmp/
+  - tools/
   - ts/
   - tsconfig.json

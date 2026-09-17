@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "./tools/ts/editor.ts"
+  ]
+}

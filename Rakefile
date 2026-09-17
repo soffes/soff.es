@@ -44,6 +44,48 @@ task :server do
   sh "npm run build && bundle exec jekyll serve --drafts --trace --future --watch"
 end
 
+# Served rather than opened from disk because Safari blocks a lot on `file:`,
+# including reading a dropped folder and writing to the clipboard.
+desc "Photo row editor"
+task :tools do
+  require "webrick"
+  require_relative "_plugins/markdown_processor"
+
+  port = ENV.fetch("PORT", "8080").to_i
+
+  sh "npm run build && npm run build:editor"
+
+  markdown = Redcarpet::Markdown.new(
+    CustomMarkdownRenderer,
+    Jekyll::Converters::Markdown::Custom::OPTIONS
+  )
+
+  server = WEBrick::HTTPServer.new(
+    Port: port,
+    BindAddress: "127.0.0.1",
+    DocumentRoot: __dir__,
+    AccessLog: [],
+    Logger: WEBrick::Log.new(File::NULL)
+  )
+
+  # So the preview renders prose through the site's own markdown pipeline
+  # instead of approximating it in JavaScript.
+  server.mount_proc("/render") do |request, response|
+    response["Content-Type"] = "text/html; charset=utf-8"
+    response.body = markdown.render(request.body.to_s)
+  end
+
+  trap("INT") { server.shutdown }
+
+  Thread.new do
+    sleep 1
+    system "open", "http://localhost:#{port}/tools/editor/"
+  end
+
+  puts "Editor on http://localhost:#{port}/tools/editor/ -- ^C to stop."
+  server.start
+end
+
 namespace :lint do
   desc "Lint Ruby"
   task :ruby do

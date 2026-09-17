@@ -1,0 +1,449 @@
+/* Editor chrome only. Column width, gutters and the 8px row gap all come from
+   base.css and the <photo-row> shadow template, so none of them appear here. */
+
+/* `display: flex` below would otherwise beat the browser's own
+   `[hidden] { display: none }`, so hiding these does nothing. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  padding-bottom: 6em;
+}
+
+/* ---- Toolbar ---- */
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.6em 16px;
+  background: var(--body-background);
+  border-bottom: 1px solid var(--horizontal-rule);
+  font-size: 0.75em;
+}
+
+.toolbar .spacer {
+  flex: 1;
+}
+
+.toolbar .counts {
+  color: var(--light-foreground);
+}
+
+button {
+  font: inherit;
+  font-size: 1em;
+  color: var(--body-foreground);
+  background: transparent;
+  border: 1px solid var(--horizontal-rule);
+  border-radius: 5px;
+  padding: 0.35em 0.7em;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--light-foreground);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.primary {
+  border-color: var(--link-foreground);
+  color: var(--link-foreground);
+}
+
+.toolbar.target {
+  box-shadow: inset 0 -3px 0 var(--link-foreground);
+}
+
+/* ---- Cover ---- */
+
+/* Sizing comes from base.css's own `section.post > div.cover`; this is only
+   the hover control and the empty state. */
+#cover {
+  position: relative;
+}
+
+#cover.target {
+  outline: 3px solid var(--link-foreground);
+  outline-offset: -3px;
+}
+
+#cover .remove {
+  top: 12px;
+  right: 12px;
+}
+
+#cover img {
+  cursor: grab;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---- Drop zone ---- */
+
+/* Fills the window. `top` is overridden in JS once there's a toolbar to keep
+   clear of. */
+.dropzone {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  margin: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--horizontal-rule);
+  border-radius: 10px;
+  text-align: center;
+  color: var(--light-foreground);
+  background: var(--body-background);
+}
+
+.dropzone.over {
+  border-color: var(--link-foreground);
+  border-style: solid;
+}
+
+.dropzone h2 {
+  color: var(--body-foreground);
+  margin-bottom: 0.4em;
+}
+
+.dropzone .hint {
+  font-size: 0.75em;
+}
+
+.dropzone .error {
+  color: var(--brand-color);
+}
+
+.choose {
+  color: var(--link-foreground);
+  cursor: pointer;
+  border-bottom: 1px solid;
+}
+
+.choose input {
+  display: none;
+}
+
+/* ---- Progress ---- */
+
+/* Takes over the window the drop zone just vacated, so it lands in the same
+   place rather than jumping to the top. */
+.progress {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7em;
+  color: var(--light-foreground);
+  font-size: 0.8em;
+  background: var(--body-background);
+}
+
+.progress p {
+  margin: 0;
+  /* The count changes every frame; proportional digits jitter. */
+  font-variant-numeric: tabular-nums;
+}
+
+.progress .bar {
+  width: 320px;
+  max-width: 60vw;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--horizontal-rule);
+  overflow: hidden;
+}
+
+.progress .bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--link-foreground);
+}
+
+/* ---- Blocks ---- */
+
+/* Dragging a photo would otherwise start a text selection across the page. */
+#canvas {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* base.css hides `article h1` because the post's title is lifted out of the
+   markdown by the title generator and rendered in the layout's header as an
+   h2. Show it in preview, styled the way that header is, so a leading
+   `# Title` looks like the title it becomes. */
+body.preview #canvas h1 {
+  display: block;
+  color: var(--h2-foreground);
+  font-family: var(--font-family);
+  font-size: 2em;
+  font-weight: var(--bold-font-weight);
+  line-height: 1.2em;
+  margin: 1em 0 0.2em;
+  text-transform: none;
+}
+
+#canvas textarea,
+body.preview #canvas {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.block {
+  position: relative;
+}
+
+.block photo-row {
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.block.mismatch photo-row {
+  outline-color: #e2a400;
+}
+
+.block .badge {
+  position: absolute;
+  top: -0.5em;
+  right: 0;
+  font-size: 0.6em;
+  color: #e2a400;
+  background: var(--body-background);
+  padding: 0 0.4em;
+}
+
+.block .handle,
+.remove {
+  position: absolute;
+  z-index: 2;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.remove {
+  height: 22px;
+  color: #fff;
+  background-color: rgba(0, 0, 0, 0.55);
+}
+
+/* In the gutter beside the column, running the full height of the block. */
+.block .handle {
+  left: -30px;
+  top: 0;
+  height: 100%;
+  cursor: grab;
+  background-image: radial-gradient(
+    circle,
+    var(--light-foreground) 1px,
+    transparent 1px
+  );
+  background-size: 6px 6px;
+  background-position: center top;
+  background-repeat: repeat-y;
+}
+
+/* No room for a gutter, so sit on the content instead of being clipped. */
+@media all and (max-width: 1160px) {
+  .block .handle {
+    left: 6px;
+    top: 6px;
+    height: 22px;
+    background-color: rgba(0, 0, 0, 0.55);
+    background-image: radial-gradient(circle, #fff 1px, transparent 1px);
+    background-size: 5px 5px;
+    background-position: 5px 5px;
+    background-repeat: repeat;
+  }
+}
+
+/* Drawn rather than typed: the multiplication sign sits on the math axis, not
+   the optical centre, so it never looks centred inside a circle. */
+.remove {
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 0;
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="%23fff" stroke-width="1.7" stroke-linecap="round"/></svg>');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+}
+
+.block:hover .handle,
+.block:hover .remove,
+#cover:hover .remove {
+  opacity: 0.85;
+}
+
+.block .handle:hover {
+  opacity: 1;
+}
+
+.remove:hover {
+  opacity: 1;
+  background-color: var(--brand-color);
+}
+
+body.dragging .block .handle,
+body.dragging .remove {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.block textarea {
+  display: block;
+  width: 100%;
+  min-height: 5em;
+  overflow: hidden;
+  font-family: var(--code-font-family);
+  font-size: 0.78em;
+  line-height: 1.6em;
+  color: var(--body-foreground);
+  background: transparent;
+  border: 1px solid var(--horizontal-rule);
+  border-radius: 5px;
+  padding: 0.6em 0.8em;
+  resize: none;
+  box-sizing: border-box;
+}
+
+/* ---- Gaps between blocks ---- */
+
+.gap {
+  height: 14px;
+  position: relative;
+}
+
+/* Sits on the block's edge, so text goes exactly where the row is. */
+.block .add-text {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  width: max-content;
+  height: 20px;
+  padding: 0 0.7em;
+  font-size: 11px;
+  line-height: 18px;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  background-color: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.block .add-text.above {
+  top: -10px;
+}
+
+.block .add-text.below {
+  bottom: -10px;
+}
+
+.block:hover .add-text {
+  opacity: 0.85;
+}
+
+.block .add-text:hover {
+  opacity: 1;
+  background: var(--link-foreground);
+}
+
+body.dragging .block .add-text {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- Drag feedback ---- */
+
+body.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+body.dragging #canvas {
+  touch-action: none;
+}
+
+.insertion {
+  position: fixed;
+  z-index: 5;
+  background: var(--link-foreground);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.insertion.warn {
+  background: #e2a400;
+}
+
+.insertion .pill {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 4px);
+  white-space: nowrap;
+  font-size: 10px;
+  line-height: 1.6;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: #fff;
+  background: inherit;
+}
+
+.proxy {
+  position: fixed;
+  z-index: 20;
+  width: 150px;
+  height: auto;
+  pointer-events: none;
+  opacity: 0.85;
+  border-radius: 3px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+  transform: translate(-50%, -50%);
+}
+
+/* ---- Output ---- */
+
+.output {
+  max-width: 1056px;
+  margin: 2em auto;
+  padding: 0 16px;
+  font-size: 0.75em;
+  color: var(--light-foreground);
+}
+
+.output textarea {
+  width: 100%;
+  height: 240px;
+  margin-top: 0.6em;
+  font-family: var(--code-font-family);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--body-foreground);
+  background: transparent;
+  border: 1px solid var(--horizontal-rule);
+  border-radius: 5px;
+  padding: 0.6em;
+  box-sizing: border-box;
+}
