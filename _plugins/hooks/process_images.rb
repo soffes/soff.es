@@ -3,6 +3,7 @@ require "json"
 require "marcel"
 require "mini_magick"
 require "nokogiri"
+require "tempfile"
 require "uri"
 
 # Jekyll hook to process images
@@ -149,21 +150,48 @@ class ImageProcessor
     "auto, (max-width: #{max}px) #{fluid}, #{(max - reserved) / columns}px"
   end
 
+  # EXIF orientations that turn the photo a quarter turn, so the stored width
+  # and height are the wrong way round for how it displays.
+  QUARTER_TURNS = %w[LeftTop RightTop RightBottom LeftBottom].freeze
+
+  # Every deploy starts with an empty cache, so this runs for every photo on
+  # the site. It's two ImageMagick calls, and neither decodes a full-size
+  # image: one reads only the header, the other decodes at about 1/8 scale.
   def image_info(path, is_cover:)
     info = @cache[path]
     return info if info
 
-    image = MiniMagick::Image.open(path)
+    # Browsers apply the orientation tag to the real image, so report the size
+    # it displays at, not the size it's stored at.
+    width, height, orientation = MiniMagick.identify do |identify|
+      identify.format("%w %h %[orientation]")
+      identify << "#{path}[0]"
+    end.split
+    width, height = height, width if QUARTER_TURNS.include?(orientation)
 
-    size = image.dimensions
     info = {
-      "width" => size[0],
-      "height" => size[1]
+      "width" => width.to_i,
+      "height" => height.to_i
     }
 
-    image.resize(is_cover ? "32x32" : "8x8")
+    size = is_cover ? 32 : 8
     mime_type = Marcel::MimeType.for(Pathname.new(path))
-    info["thumbnail"] = "data:#{mime_type};base64,#{Base64.strict_encode64(image.to_blob)}"
+    blob = Tempfile.create(["placeholder", File.extname(path)]) do |file|
+      MiniMagick.convert do |convert|
+        # Lets libjpeg decode straight to a fraction of the size.
+        convert.define("jpeg:size=#{size * 8}x#{size * 8}")
+        convert << path
+        # Rotation goes into the pixels, since strip drops the tag.
+        convert.auto_orient
+        convert.thumbnail("#{size}x#{size}")
+        # EXIF, Photoshop data and the color profile can be 50 KB around a
+        # few hundred bytes of pixels, inlined once per photo.
+        convert.strip
+        convert << file.path
+      end
+      File.binread(file.path)
+    end
+    info["thumbnail"] = "data:#{mime_type};base64,#{Base64.strict_encode64(blob)}"
 
     @cache[path] = info
     info
