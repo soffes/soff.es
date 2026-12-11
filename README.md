@@ -36,7 +36,11 @@ $ bundle exec rake tools
 ```
 
 Drop a post's folder on the page, arrange the photos, then copy the markup into
-the post. Photos are read in the browser and never uploaded.
+the post. Photos are read in the browser and never uploaded. The post is saved
+in the browser, so a reload keeps it; **Start over** clears it.
+
+The task rebuilds the TypeScript as it changes, so editing the tool is a matter
+of saving and reloading.
 
 It's served rather than opened from disk because Safari blocks reading a dropped
 folder, and the clipboard, on `file:` pages.

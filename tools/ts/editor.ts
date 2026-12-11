@@ -18,6 +18,9 @@
   // Extra vertical slop around a gap so it can be hit without reflowing it.
   const GAP_HIT_MARGIN = 14;
 
+  // On screen, the strip between two rows' photos is 22px at full size.
+  const GAP_STRIP = 22;
+
   // A long post needs the view to follow the pointer while dragging.
   const AUTOSCROLL_EDGE = 90;
   const AUTOSCROLL_SPEED = 18;
@@ -30,6 +33,24 @@
     width: number;
     height: number;
     ratio: number;
+    // Kept so it can be written to IndexedDB; `url` dies with the page.
+    file: Blob;
+  }
+
+  // What IndexedDB holds per photo: everything but the blob URL.
+  interface StoredPhoto {
+    name: string;
+    width: number;
+    height: number;
+    blob: Blob;
+  }
+
+  interface SavedState {
+    blocks: Block[];
+    cover: string | null;
+    undoStack: Snapshot[];
+    redoStack: Snapshot[];
+    zoom: number;
   }
 
   type Block =
@@ -71,6 +92,7 @@
   let undoStack: Snapshot[] = [];
   let redoStack: Snapshot[] = [];
   let previewing = false;
+  let zoom = 1;
 
   // Front matter, not a block: 44 of the 50 existing covers appear only as the
   // cover and never in the body, and lint:posts counts the front matter as a use.
@@ -89,6 +111,26 @@
       if (block.kind === "row" && block.photos.includes(name)) return block;
     }
     return null;
+  };
+
+  const isPlaced = (name: string): boolean =>
+    cover === name || rowOf(name) !== null;
+
+  // Every photo something could still show: the post itself, or a step undo
+  // or redo can get back to. A removed photo stays loaded until nothing
+  // refers to it, or undoing the removal would have nothing to draw.
+  const referencedPhotos = (): Set<string> => {
+    const names = new Set<string>();
+    const add = (state: Snapshot) => {
+      if (state.cover) names.add(state.cover);
+      for (const block of state.blocks) {
+        if (block.kind === "row") block.photos.forEach((n) => names.add(n));
+      }
+    };
+    add({ blocks, cover });
+    undoStack.forEach(add);
+    redoStack.forEach(add);
+    return names;
   };
 
   const placedCount = (): number =>
@@ -284,6 +326,7 @@
     window.scrollTo(0, scroll);
     ($("undo") as HTMLButtonElement).disabled = undoStack.length === 0;
     ($("redo") as HTMLButtonElement).disabled = redoStack.length === 0;
+    scheduleSave();
   };
 
   // `rake tools` renders this through the site's own Redcarpet setup, so the
@@ -362,6 +405,7 @@
           block.markdown = area.value;
           autosize(area);
           updateOutput();
+          scheduleSave();
         });
         wrapper.appendChild(area);
       }
@@ -373,7 +417,7 @@
     }
 
     canvas.appendChild(gapElement(null));
-    placeRemoveButtons();
+    placePhotoButtons();
 
     // Needs to be in the document before scrollHeight means anything.
     canvas.querySelectorAll("textarea").forEach(autosize);
@@ -414,9 +458,11 @@
 
   // The photos live in a shadow root, so the remove controls are light-DOM
   // siblings measured into place rather than laid out with the grid.
-  const placeRemoveButtons = () => {
+  const placePhotoButtons = () => {
     for (const wrapper of Array.from(canvas.querySelectorAll(".block"))) {
-      wrapper.querySelectorAll(".remove").forEach((button) => button.remove());
+      wrapper
+        .querySelectorAll(".remove, .make-cover")
+        .forEach((button) => button.remove());
 
       const block = (wrapper as unknown as { _block: Block })._block;
       if (block.kind !== "row") continue;
@@ -424,6 +470,11 @@
       const row = wrapper.querySelector("photo-row");
       if (!row || !row.shadowRoot) continue;
 
+      // Rects are measured after the zoom transform but `left` and `top` are
+      // laid out before it, so convert back. Each button is scaled up from its
+      // top-right corner to stay full size, so pin that corner on screen: the
+      // remove button 4px in from the photo's edge, the cover button 4px left
+      // of it, both 6px down.
       const base = wrapper.getBoundingClientRect();
       Array.from(row.shadowRoot.querySelectorAll("img")).forEach(
         (img, index) => {
@@ -431,28 +482,78 @@
           if (!name) return;
 
           const rect = img.getBoundingClientRect();
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "remove";
-          button.textContent = "×";
-          button.title = `Remove ${name} from the post`;
-          button.style.left = `${rect.right - base.left - 26}px`;
-          button.style.top = `${rect.top - base.top + 6}px`;
-          button.addEventListener("click", (event) => {
-            event.stopPropagation();
+          const button = (
+            className: string,
+            title: string,
+            inset: number,
+            action: () => void,
+          ) => {
+            const element = document.createElement("button");
+            element.type = "button";
+            element.className = className;
+            element.title = title;
+            element.style.left = `${(rect.right - base.left - inset) / zoom - 22}px`;
+            element.style.top = `${(rect.top - base.top + 6) / zoom}px`;
+            element.addEventListener("click", (event) => {
+              event.stopPropagation();
+              action();
+            });
+            wrapper.appendChild(element);
+          };
+
+          button("make-cover", `Make ${name} the cover`, 30, () =>
+            makeCover(name),
+          );
+          button("remove", `Remove ${name} from the post`, 4, () => {
             snapshot();
             detach(name);
-            photos.delete(name);
             render();
           });
-
-          wrapper.appendChild(button);
         },
       );
     }
   };
 
-  window.addEventListener("resize", () => placeRemoveButtons());
+  window.addEventListener("resize", () => placePhotoButtons());
+
+  // ---- Zoom ----
+
+  const main = document.querySelector("main")!;
+
+  // A transform leaves the layout box full size, so without this the page
+  // would keep scrolling through empty space below the shrunken content.
+  const fitZoomedHeight = () => {
+    main.style.marginBottom = `${-(1 - zoom) * main.offsetHeight}px`;
+  };
+
+  new ResizeObserver(fitZoomedHeight).observe(main);
+
+  const setZoom = (next: number) => {
+    if (next === zoom) return;
+
+    // Keep whatever is in the middle of the window there, rather than letting
+    // the content shrink or grow away from it toward the top.
+    const top = main.offsetTop;
+    const middle = window.scrollY + window.innerHeight / 2;
+    const local = (middle - top) / zoom;
+
+    zoom = next;
+    document.body.style.setProperty("--zoom", String(zoom));
+    fitZoomedHeight();
+    placePhotoButtons();
+
+    for (const button of Array.from($("zoom").querySelectorAll("button"))) {
+      button.classList.toggle("on", Number(button.dataset.zoom) === zoom);
+    }
+
+    window.scrollTo(0, top + local * zoom - window.innerHeight / 2);
+    scheduleSave();
+  };
+
+  $("zoom").addEventListener("click", (event) => {
+    const button = (event.target as Element).closest("button");
+    if (button) setZoom(Number(button.dataset.zoom));
+  });
 
   // ---- Serialization ----
 
@@ -572,7 +673,12 @@
       ($("bar") as HTMLElement).style.width =
         `${(done / usable.length) * 100}%`;
 
-      if (photos.has(file.name)) continue;
+      // A photo removed earlier but still held for undo comes back without
+      // being read again; one that's already in the post is skipped.
+      if (photos.has(file.name)) {
+        if (!isPlaced(file.name)) added.push(file.name);
+        continue;
+      }
 
       const size = await measure(file);
       added.push(file.name);
@@ -582,8 +688,11 @@
         width: size.width,
         height: size.height,
         ratio: size.width / size.height,
+        file,
       });
     }
+
+    storePhotos(added);
 
     $("progress").hidden = true;
     $("toolbar").hidden = false;
@@ -697,6 +806,17 @@
       }
 
       return best ? { kind: "gap", before: best.before } : null;
+    }
+
+    // Zoomed out, the strip between rows shrinks with everything else and the
+    // photos on either side win it. Give gaps back their full-size strip so
+    // dropping between rows is as easy as it is at 100%.
+    if (zoom < 1) {
+      for (const gap of gaps) {
+        if (Math.abs((gap.top + gap.bottom) / 2 - y) <= GAP_STRIP / 2) {
+          return { kind: "gap", before: gap.before };
+        }
+      }
     }
 
     for (const slot of slots) {
@@ -818,6 +938,33 @@
     if (!row.photos.length) blocks = blocks.filter((b) => b !== row);
   };
 
+  // The cover is front matter, not part of the body, so the photo leaves the
+  // page. Any previous cover takes the slot the new one came from.
+  const makeCover = (name: string) => {
+    if (cover === name) return;
+
+    snapshot();
+    const previous = cover;
+    const row = rowOf(name);
+    const at = row && row.kind === "row" ? row.photos.indexOf(name) : -1;
+
+    if (previous !== null && row !== null && row.kind === "row" && at >= 0) {
+      row.photos[at] = previous;
+    } else {
+      detach(name);
+      if (previous !== null) {
+        blocks.unshift({ kind: "row", photos: [previous] });
+      }
+    }
+
+    // A first cover appears above everything, which would shove the photo
+    // being worked on down the page. Keep the canvas where it was instead.
+    const before = canvas.getBoundingClientRect().top;
+    cover = name;
+    render();
+    window.scrollBy(0, canvas.getBoundingClientRect().top - before);
+  };
+
   const applyDrop = (found: Target) => {
     if (!found) return;
 
@@ -852,25 +999,7 @@
     if (found.kind === "slot" && found.neighbor === name) return;
 
     if (found.kind === "cover") {
-      if (cover === name) return;
-
-      snapshot();
-      const previous = cover;
-      const row = rowOf(name);
-      const at = row && row.kind === "row" ? row.photos.indexOf(name) : -1;
-
-      if (previous !== null && row !== null && row.kind === "row" && at >= 0) {
-        // Trade places: the old cover takes the slot the new one came from.
-        row.photos[at] = previous;
-      } else {
-        detach(name);
-        if (previous !== null) {
-          blocks.unshift({ kind: "row", photos: [previous] });
-        }
-      }
-
-      cover = name;
-      render();
+      makeCover(name);
       return;
     }
 
@@ -1198,12 +1327,198 @@
     flash("Press ⌘C");
   };
 
-  // Everything lives in memory and the blob URLs die with the page, so a
-  // reload loses the whole arrangement.
+  // ---- Persistence ----
+
+  // Photos (the files themselves, not blob URLs, which die with the page) and
+  // the arrangement live in IndexedDB, so a reload picks up where it left off.
+  // Photos are written once when they're added; the arrangement is small and
+  // rewritten shortly after every change.
+  const SAVE_DELAY = 250;
+  const SCROLL_KEY = "photo-rows-scroll";
+
+  let db: IDBDatabase | null = null;
+  let saveTimer = 0;
+  let writing = 0;
+
+  const openDatabase = () =>
+    new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("photo-rows", 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore("photos", { keyPath: "name" });
+        request.result.createObjectStore("state");
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+
+  // Counted so a reload mid-write can warn instead of silently losing it.
+  const track = (tx: IDBTransaction) => {
+    writing += 1;
+    return new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    })
+      .catch((error) => console.error(error))
+      .finally(() => {
+        writing -= 1;
+      });
+  };
+
+  const storePhotos = (names: string[]) => {
+    if (!db || !names.length) return;
+
+    const tx = db.transaction("photos", "readwrite");
+    const store = tx.objectStore("photos");
+    for (const name of names) {
+      const photo = photos.get(name)!;
+      const stored: StoredPhoto = {
+        name,
+        width: photo.width,
+        height: photo.height,
+        blob: photo.file,
+      };
+      store.put(stored);
+    }
+    track(tx);
+  };
+
+  const saveState = () => {
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    if (!db) return;
+
+    const tx = db.transaction(["state", "photos"], "readwrite");
+    const state: SavedState = { blocks, cover, undoStack, redoStack, zoom };
+    tx.objectStore("state").put(state, "current");
+
+    // Let go of photos that were removed and have since fallen out of the
+    // undo history, both here and in storage. This is also what empties the
+    // store on Start over.
+    const referenced = referencedPhotos();
+    for (const [name, photo] of photos) {
+      if (referenced.has(name)) continue;
+      URL.revokeObjectURL(photo.url);
+      photos.delete(name);
+    }
+
+    const store = tx.objectStore("photos");
+    const keys = store.getAllKeys();
+    keys.onsuccess = () => {
+      for (const key of keys.result) {
+        if (!photos.has(String(key))) store.delete(key);
+      }
+    };
+
+    track(tx);
+  };
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveState, SAVE_DELAY);
+  }
+
+  const restoreSaved = async (): Promise<boolean> => {
+    try {
+      db = await openDatabase();
+    } catch (error) {
+      // Without storage the editor still works; it just forgets on reload.
+      console.error(error);
+      return false;
+    }
+
+    const tx = db.transaction(["state", "photos"], "readonly");
+    const stateRequest = tx.objectStore("state").get("current");
+    const photosRequest = tx.objectStore("photos").getAll();
+    await track(tx);
+
+    const saved = stateRequest.result as SavedState | undefined;
+    const stored = (photosRequest.result ?? []) as StoredPhoto[];
+    if (!saved || !stored.length) return false;
+
+    for (const photo of stored) {
+      photos.set(photo.name, {
+        name: photo.name,
+        url: URL.createObjectURL(photo.blob),
+        width: photo.width,
+        height: photo.height,
+        ratio: photo.width / photo.height,
+        file: photo.blob,
+      });
+    }
+
+    // If a photo write failed, drop its name rather than render a row that
+    // points at nothing.
+    const known = (block: Block): Block =>
+      block.kind === "row"
+        ? { kind: "row", photos: block.photos.filter((n) => photos.has(n)) }
+        : block;
+    const usable = (block: Block) =>
+      block.kind === "text" || block.photos.length > 0;
+    const clean = (list: Block[]) => list.map(known).filter(usable);
+
+    blocks = clean(saved.blocks);
+    cover = saved.cover && photos.has(saved.cover) ? saved.cover : null;
+    undoStack = (saved.undoStack ?? []).map((s) => ({
+      ...s,
+      blocks: clean(s.blocks),
+    }));
+    redoStack = (saved.redoStack ?? []).map((s) => ({
+      ...s,
+      blocks: clean(s.blocks),
+    }));
+
+    $("toolbar").hidden = false;
+    $("output").hidden = false;
+    render();
+    setZoom(saved.zoom ?? 1);
+
+    const scroll = Number(sessionStorage.getItem(SCROLL_KEY));
+    if (scroll) window.scrollTo(0, scroll);
+    return true;
+  };
+
+  // The content arrives after an async read, too late for the browser's own
+  // scroll restoration, so do it by hand.
+  history.scrollRestoration = "manual";
+  window.addEventListener("pagehide", () => {
+    sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+  });
+
+  // Saves are a moment behind each change. Only warn if one hasn't landed.
   window.addEventListener("beforeunload", (event) => {
-    if (!photos.size) return;
+    if (saveTimer) saveState();
+    if (!writing) return;
     event.preventDefault();
     event.returnValue = "";
+  });
+
+  // Reloading used to be the way to start a new post, so this replaces it.
+  $("reset").addEventListener("click", () => {
+    const message =
+      "Start over? This clears the photos and arrangement saved in this " +
+      "browser. Your files aren\u2019t touched.";
+    if (!confirm(message)) return;
+
+    if (previewing) {
+      previewing = false;
+      document.body.classList.remove("preview");
+      $("preview").textContent = "Preview";
+    }
+
+    for (const photo of photos.values()) URL.revokeObjectURL(photo.url);
+    photos.clear();
+    blocks = [];
+    cover = null;
+    undoStack = [];
+    redoStack = [];
+    setZoom(1);
+    render();
+    saveState();
+
+    $("toolbar").hidden = true;
+    $("output").hidden = true;
+    dropzone.hidden = false;
+    window.scrollTo(0, 0);
   });
 
   document.addEventListener("keydown", (event) => {
@@ -1226,5 +1541,11 @@
   if (!customElements.get("photo-row")) {
     dropzone.firstElementChild!.innerHTML =
       '<h2>Build the site assets first</h2><p class="hint">Run <code>npm run build</code> in the repo root, then reload.</p>';
+    dropzone.hidden = false;
+  } else {
+    // The drop zone starts hidden so a restored post doesn't flash it first.
+    restoreSaved().then((restored) => {
+      if (!restored) dropzone.hidden = false;
+    });
   }
 })();

@@ -26,7 +26,15 @@ body {
   font-size: 0.75em;
 }
 
+/* In a narrow window, squeeze the spacer rather than wrapping labels or
+   collapsing the zoom group. */
+.toolbar > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .toolbar .spacer {
+  flex-shrink: 1;
   flex: 1;
 }
 
@@ -59,8 +67,59 @@ button.primary {
   color: var(--link-foreground);
 }
 
+/* One outline around the group with hairline dividers inside, rather than
+   three bordered buttons side by side. */
+.zoom {
+  display: inline-flex;
+  margin-right: 0.5em;
+  border: 1px solid var(--horizontal-rule);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.zoom button {
+  border: 0;
+  border-radius: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom button + button {
+  border-left: 1px solid var(--horizontal-rule);
+}
+
+/* The shared button hover darkens the border, which would pick out one
+   divider. */
+.zoom button:hover:not(:disabled) {
+  border-color: var(--horizontal-rule);
+}
+
+.zoom button:hover:not(.on) {
+  color: var(--link-foreground);
+}
+
+.zoom button.on {
+  background: var(--horizontal-rule);
+}
+
 .toolbar.target {
   box-shadow: inset 0 -3px 0 var(--link-foreground);
+}
+
+/* ---- Zoom ---- */
+
+/* A transform rather than `zoom` so getBoundingClientRect, and with it every
+   drop target, stays in the same page coordinates as the pointer in every
+   browser. A transform doesn't shrink the layout box, so editor.ts pulls the
+   bottom margin in by the space it leaves behind. `--zoom` is set on the body,
+   and `--unzoom` lets the editor controls inside stay their real size. */
+body {
+  --zoom: 1;
+  --unzoom: calc(1 / var(--zoom));
+}
+
+main {
+  transform: scale(var(--zoom));
+  transform-origin: top center;
 }
 
 /* ---- Cover ---- */
@@ -77,8 +136,8 @@ button.primary {
 }
 
 #cover .remove {
-  top: 12px;
-  right: 12px;
+  top: calc(12px * var(--unzoom));
+  right: calc(12px * var(--unzoom));
 }
 
 #cover img {
@@ -229,7 +288,8 @@ body.preview #canvas {
 }
 
 .block .handle,
-.remove {
+.remove,
+.make-cover {
   position: absolute;
   z-index: 2;
   width: 22px;
@@ -240,24 +300,29 @@ body.preview #canvas {
   transition: opacity 0.12s;
 }
 
-.remove {
+.remove,
+.make-cover {
   height: 22px;
+  transform-origin: top right;
+  scale: var(--unzoom);
   color: #fff;
   background-color: rgba(0, 0, 0, 0.55);
 }
 
-/* In the gutter beside the column, running the full height of the block. */
+/* In the gutter beside the column, running the full height of the block.
+   Sized against the zoom so it's still a real target when zoomed out. */
 .block .handle {
-  left: -30px;
+  left: calc(-30px * var(--unzoom));
   top: 0;
+  width: calc(22px * var(--unzoom));
   height: 100%;
   cursor: grab;
   background-image: radial-gradient(
     circle,
-    var(--light-foreground) 1px,
-    transparent 1px
+    var(--light-foreground) calc(1px * var(--unzoom)),
+    transparent calc(1px * var(--unzoom))
   );
-  background-size: 6px 6px;
+  background-size: calc(6px * var(--unzoom)) calc(6px * var(--unzoom));
   background-position: center top;
   background-repeat: repeat-y;
 }
@@ -265,20 +330,26 @@ body.preview #canvas {
 /* No room for a gutter, so sit on the content instead of being clipped. */
 @media all and (max-width: 1160px) {
   .block .handle {
-    left: 6px;
-    top: 6px;
-    height: 22px;
+    left: calc(6px * var(--unzoom));
+    top: calc(6px * var(--unzoom));
+    height: calc(22px * var(--unzoom));
+    border-radius: calc(5px * var(--unzoom));
     background-color: rgba(0, 0, 0, 0.55);
-    background-image: radial-gradient(circle, #fff 1px, transparent 1px);
-    background-size: 5px 5px;
-    background-position: 5px 5px;
+    background-image: radial-gradient(
+      circle,
+      #fff calc(1px * var(--unzoom)),
+      transparent calc(1px * var(--unzoom))
+    );
+    background-size: calc(5px * var(--unzoom)) calc(5px * var(--unzoom));
+    background-position: calc(5px * var(--unzoom)) calc(5px * var(--unzoom));
     background-repeat: repeat;
   }
 }
 
 /* Drawn rather than typed: the multiplication sign sits on the math axis, not
    the optical centre, so it never looks centred inside a circle. */
-.remove {
+.remove,
+.make-cover {
   border-radius: 50%;
   cursor: pointer;
   font-size: 0;
@@ -288,8 +359,13 @@ body.preview #canvas {
   background-size: 12px 12px;
 }
 
+.make-cover {
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d="M6 1.3l1.43 2.9 3.2.46-2.31 2.26.54 3.18L6 8.6l-2.86 1.5.54-3.18L1.37 4.66l3.2-.46z" fill="none" stroke="%23fff" stroke-width="1.2" stroke-linejoin="round"/></svg>');
+}
+
 .block:hover .handle,
 .block:hover .remove,
+.block:hover .make-cover,
 #cover:hover .remove {
   opacity: 0.85;
 }
@@ -303,8 +379,14 @@ body.preview #canvas {
   background-color: var(--brand-color);
 }
 
+.make-cover:hover {
+  opacity: 1;
+  background-color: var(--link-foreground);
+}
+
 body.dragging .block .handle,
-body.dragging .remove {
+body.dragging .remove,
+body.dragging .make-cover {
   opacity: 0;
   pointer-events: none;
 }
@@ -337,7 +419,8 @@ body.dragging .remove {
 .block .add-text {
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
+  scale: var(--unzoom);
   z-index: 2;
   width: max-content;
   height: 20px;

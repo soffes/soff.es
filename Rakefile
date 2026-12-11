@@ -53,7 +53,16 @@ task :tools do
 
   port = ENV.fetch("PORT", "8080").to_i
 
+  # Built once up front so the page has scripts the moment it opens, then
+  # rebuilt on every change. CSS and HTML are served straight from disk and
+  # need no step; with `no-cache` below, a reload always picks up all three.
   sh "npm run build && npm run build:editor"
+
+  tsc = File.join(__dir__, "node_modules/.bin/tsc")
+  watchers = [
+    spawn(tsc, "--watch", "--preserveWatchOutput"),
+    spawn(tsc, "-p", "tsconfig.editor.json", "--watch", "--preserveWatchOutput")
+  ]
 
   markdown = Redcarpet::Markdown.new(
     CustomMarkdownRenderer,
@@ -65,7 +74,12 @@ task :tools do
     BindAddress: "127.0.0.1",
     DocumentRoot: __dir__,
     AccessLog: [],
-    Logger: WEBrick::Log.new(File::NULL)
+    Logger: WEBrick::Log.new(File::NULL),
+    # WEBrick sends no Cache-Control, so browsers (Safari especially) guess a
+    # freshness lifetime and keep running a stale editor.js after a rebuild.
+    # `no-cache` still allows the cached copy, but only after a cheap ETag
+    # check confirms it's current.
+    RequestCallback: ->(_request, response) { response["Cache-Control"] = "no-cache" }
   )
 
   # So the preview renders prose through the site's own markdown pipeline
@@ -83,7 +97,16 @@ task :tools do
   end
 
   puts "Editor on http://localhost:#{port}/tools/editor/ -- ^C to stop."
-  server.start
+  begin
+    server.start
+  ensure
+    watchers.each do |pid|
+      Process.kill("TERM", pid)
+      Process.wait(pid)
+    rescue Errno::ESRCH, Errno::ECHILD
+      # Already gone; ^C reaches the watchers too.
+    end
+  end
 end
 
 namespace :lint do

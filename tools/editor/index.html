@@ -12,14 +12,19 @@
 <body class="gallery">
   <div class="toolbar" id="toolbar" hidden>
     <span class="counts"><b id="total">0</b> photos</span>
+    <button type="button" id="reset" title="Clear this post from the browser and drop a new folder">Start over</button>
     <span class="spacer"></span>
+    <span class="zoom" id="zoom" role="group" aria-label="Zoom">
+      <button type="button" data-zoom="0.25">25%</button><button type="button" data-zoom="0.5">50%</button><button type="button" data-zoom="1" class="on">100%</button>
+    </span>
     <button type="button" id="preview">Preview</button>
     <button type="button" id="undo" disabled>Undo</button>
     <button type="button" id="redo" disabled>Redo</button>
     <button type="button" id="copy" class="primary">Copy markup</button>
   </div>
 
-  <div class="dropzone" id="dropzone">
+  <!-- Shown by editor.ts once it knows there's no saved post to restore. -->
+  <div class="dropzone" id="dropzone" hidden>
     <div>
       <h2>Drop a post folder here</h2>
       <p><label class="choose">Choose folder&hellip;<input type="file" id="picker" webkitdirectory multiple accept="image/*"></label></p>
