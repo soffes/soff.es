@@ -382,6 +382,75 @@ section.posts article:last-child {
   margin-bottom: 3em;
 }
 
+/* The cover above a post in a list, with a row of photos under it when the
+   post is a gallery. */
+section.posts .media {
+  display: block;
+  margin-bottom: 0.75em;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+}
+
+section.posts .media:hover {
+  border: 0;
+}
+
+/* The title's own top margin would win over the one above, leaving it too far
+   from its photos. */
+section.posts .media + header h2 {
+  margin-top: 0;
+}
+
+section.posts .media .hero {
+  aspect-ratio: 16 / 9;
+}
+
+section.posts .media .hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A row of four photos, edge to edge under a gallery's cover. Used here and by
+   the homepage. The container's corners round off the bottom. */
+.media .thumbs, .bento .gallery .thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0;
+  padding: 3px 0 0;
+}
+
+.media .thumbs li, .bento .gallery .thumbs li {
+  position: relative;
+  aspect-ratio: 1;
+  margin: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.media .thumbs img, .bento .gallery .thumbs img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media .thumbs li[data-more]:after, .bento .gallery .thumbs li[data-more]:after {
+  content: attr(data-more);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 1.3em;
+  font-weight: var(--bold-font-weight);
+}
+
 section.post > div.cover {
   width: 100%;
   overflow: hidden;
@@ -1567,40 +1636,6 @@ body.home main {
   font-weight: var(--semibold-font-weight);
 }
 
-/* Edge to edge under the hero. The card's corners round off the bottom. */
-.bento .gallery .thumbs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 3px;
-  padding-top: 3px;
-}
-
-.bento .gallery .thumbs li {
-  position: relative;
-  aspect-ratio: 1;
-  overflow: hidden;
-}
-
-.bento .gallery .thumbs img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.bento .gallery .thumbs li[data-more]:after {
-  content: attr(data-more);
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
-  font-size: 1.3em;
-  font-weight: var(--bold-font-weight);
-}
-
 @media all and (max-width: 599px) {
   .bento .gallery .hero {
     min-height: 240px;
@@ -1780,7 +1815,7 @@ body.home main {
   gap: 8px;
 }
 
-.bento .years a {
+.bento .years > ul a {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1792,7 +1827,7 @@ body.home main {
   container-type: inline-size;
 }
 
-.bento .years a:hover {
+.bento .years > ul a:hover {
   border: 0;
 }
 
@@ -1842,7 +1877,7 @@ body.home main {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .bento .years a {
+  .bento .years > ul a {
     height: 100%;
     min-height: 64px;
     aspect-ratio: auto;
@@ -1854,7 +1889,7 @@ body.home main {
     flex: 1;
   }
 
-  .bento .years a {
+  .bento .years > ul a {
     height: 100%;
   }
 

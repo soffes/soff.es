@@ -14,7 +14,8 @@ pagination:
 
 <section class="posts">
   {% for post in paginator.posts %}
-  {% include post.html %}
+  {%- if forloop.first %}{% assign loading = "eager" %}{% else %}{% assign loading = "lazy" %}{% endif %}
+  {% include post.html media=true loading=loading %}
   {% endfor %}
 </section>
 

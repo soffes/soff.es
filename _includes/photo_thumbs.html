@@ -1,0 +1,13 @@
+{%- comment %} Four photos from a gallery post, spread across it, for showing
+under its cover. The last one says how many more there are.
+Takes `post` and `sizes`. {% endcomment %}
+{%- assign photos = include.post | post_photos %}
+{%- assign cover = include.post.cover_image | default: photos.first %}
+{%- assign thumbs = photos | spread: 4, cover %}
+{%- assign shown = thumbs.size | plus: 1 %}
+{%- assign more = photos.size | minus: shown %}
+<ul class="thumbs">
+  {%- for photo in thumbs %}
+  <li{% if forloop.last and more > 0 %} data-more="+{{ more }}"{% endif %}><img src="{{ photo }}" alt="" data-sizes="{{ include.sizes }}"></li>
+  {%- endfor %}
+</ul>
