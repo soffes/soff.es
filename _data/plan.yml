@@ -163,39 +163,41 @@ sections:
         type: flight
 
   - title: "2027"
-    summary: Lots of ideas for the new year! Seriously considering doing the PCT from mid-April to early October.
+    summary: Hiking the Pacific Crest Trail
     events:
+      - date: 2027-01-09
+        title: Reply Reply Concert
+        type: concert
+        location: San Francisco, CA
+        notes:
+          - My band is playing our first show!
+      - date: 2027-01-10
+        end: 2027-01-14
+        title: Training in Joshua Tree
+        location: Joshua Tree, CA
+        type: hiking
+        notes:
+          - Hiking a bunch to train for the PCT. Hoping to climb some too.
       - date: 2027-01-15
-        end: 2027-02-01
-        when: Late January
-        title: Backpacking Te Araroa
-        location: Nelson Lakes National Park, New Zealand
+        end: 2027-01-31
+        title: Skooliepalooza
+        location: Arizona
+        type: van
+        status: tentative
+        notes:
+          - Vanlife meet up. Hoping to check it out and make some new friends!
+      - date: 2027-02-01
+        end: 2027-03-21
+        title: More PCT Training
+        location: Joshua Tree
         type: hiking
         status: tentative
         notes:
-          - Backpack 100–200 miles of Te Araroa.
-      - date: 2027-02-01
-        end: 2027-02-28
-        when: February
-        title: Vanlife in New Zealand
-        location: South Island, New Zealand
-        type: travel
-        status: tentative
-        notes:
-          - Rent a van and explore the South Island. Maybe some of the North Island too, to see Hobbiton.
-      - date: 2027-03-01
-        end: 2027-03-15
-        when: Early March
-        title: Liveaboard in Indonesia
-        location: Raja Ampat, Indonesia
-        type: scuba
-        status: tentative
-        notes:
-          - Hoping to go scuba diving with friends on a liveaboard in Indonesia!
+          - Might mix it up and go somewhere else. We'll see.
       - date: 2027-03-28
         end: 2027-09-30
         title: Pacific Crest Trail
         location: California, Oregon, Washington
         type: hiking
         notes:
-          - My permit is pending review! Planning to start March 28th!
+          - I have a permit to start in Campo on March 28!
