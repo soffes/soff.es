@@ -1,0 +1,13 @@
+---
+title: Hike
+layout: default
+sitemap: false
+noindex: true
+is_footer_hidden: true
+---
+
+{%- if site.data.hike %}
+{% include hike/page.html hike=site.data.hike %}
+{%- else %}
+{% include hike/none.html %}
+{%- endif %}

@@ -1,11 +1,17 @@
 {
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "prettier": "3.4.2",
     "typescript": "^5.7"
   },
   "scripts": {
     "format": "prettier -w ts tools/ts",
-    "build": "tsc",
+    "build": "tsc && npm run build:map",
+    "build:map": "tsc -p tsconfig.map.json && esbuild ts/map/hike-map.ts --bundle --minify --format=esm --target=es2022 --outfile=_assets/js/hike-map.js && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs _assets/js/maplibre-gl-worker.js",
     "build:editor": "tsc -p tsconfig.editor.json"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.23.1",
+    "pmtiles": "^4.5.0"
   }
 }

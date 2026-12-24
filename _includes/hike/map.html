@@ -1,0 +1,14 @@
+{%- comment %} One view of the trail. Takes `map`, from `trail_map` or
+`nearby_map`, `name` and `label`. {% endcomment %}
+<svg class="{{ include.name }}" viewBox="0 0 {{ include.map.size[0] }} {{ include.map.size[1] }}" role="img" aria-label="{{ include.label | escape }}">
+  <path class="ahead" d="{{ include.map.ahead }}"/>
+  <path class="walked" d="{{ include.map.walked }}"/>
+  {%- if include.name == "nearby" %}
+  {%- for dot in include.map.dots %}
+  <a href="#{{ dot.id }}"><circle class="dot {{ dot.kind }}" cx="{{ dot.x }}" cy="{{ dot.y }}" r="{% if dot.kind == "status" %}5{% else %}9{% endif %}"/></a>
+  {%- endfor %}
+  {%- endif %}
+  {%- if include.map.here %}
+  <circle class="here" cx="{{ include.map.here[0] }}" cy="{{ include.map.here[1] }}" r="15"/>
+  {%- endif %}
+</svg>

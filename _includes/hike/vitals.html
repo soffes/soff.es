@@ -1,0 +1,10 @@
+{%- comment %} A check-in's mood and weather. Takes `check_in`. {% endcomment %}
+{%- assign item = include.check_in %}
+{%- assign mood_icon = item.mood | mood_icon %}
+{%- assign weather_icon = item.condition | weather_icon %}
+{%- if item.mood or item.temperature or item.condition %}
+<p class="vitals">
+  {%- if item.mood %}<span>{% if mood_icon %}{% include {{ mood_icon }} %}{% endif %}{{ item.mood.label }}</span>{% endif %}
+  {%- if item.temperature or item.condition %}<span>{% if weather_icon %}{% include {{ weather_icon }} %}{% endif %}{% if item.temperature %}{% if item.temperature.is_estimated %}~{% endif %}{{ item.temperature.fahrenheit }}°F{% if item.condition %}, {% endif %}{% endif %}{{ item.condition.label }}</span>{% endif -%}
+</p>
+{%- endif %}

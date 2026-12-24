@@ -1,0 +1,25 @@
+{%- comment %} A day of the log, laid out like a month on `/plan`. Takes `day`. {% endcomment %}
+{%- assign day = include.day %}
+<li class="month">
+  <details open>
+    <summary>
+      <h3><span class="toggle" aria-hidden="true"></span><strong>Day {{ day.number }}</strong> {{ day.date | date: "%a, %b %-d" }}{% if day.is_zero %} <span class="miles">Zero day</span>{% elsif day.miles %} <span class="miles">{% if day.is_estimated %}~{% endif %}{{ day.miles | grouped }} mi</span>{% endif %}</h3>
+    </summary>
+    <ol class="events">
+      {%- for item in day.items %}
+      <li id="{{ item.id }}" class="day {{ item.kind }}">
+        <div class="card">
+          <div class="meta">
+            <time datetime="{{ item.occurred_at }}">{{ item.local_time }}{% if item.mile %} &middot; Mile {{ item.mile | grouped }}{% endif %}{% if item.elevation_feet %} &middot; {{ item.elevation_feet | grouped: 0 }} ft{% endif %}{% if item.source == "inreach" %} &middot; By satellite{% endif %}</time>
+            <span class="type">{{ item.title | escape }}</span>
+          </div>
+          {%- if item.comment %}
+          <p class="comment">{{ item.comment | comment_html }}</p>
+          {%- endif %}
+          {% include hike/vitals.html check_in=item %}
+        </div>
+      </li>
+      {%- endfor %}
+    </ol>
+  </details>
+</li>

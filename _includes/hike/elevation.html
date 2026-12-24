@@ -1,0 +1,26 @@
+{%- comment %} The whole hike's ups and downs, with the part walked so far in green {% endcomment -%}
+{%- assign line = include.elevation | elevation_line -%}
+{%- assign walked = progress.fraction | times: 100 -%}
+<section class="tile elevation">
+  <h3>Elevation</h3>
+  <div class="profile" data-points="{{ include.elevation.points | jsonify | escape }}" data-miles="{{ hike.trail.length_miles }}">
+    <svg viewBox="0 0 1000 100" preserveAspectRatio="none" role="img" aria-label="From {{ include.elevation.lowest_feet | grouped: 0 }} to {{ include.elevation.highest_feet | grouped: 0 }} feet">
+      <path class="ground" d="{{ line }}V100H0Z"/>
+      <path class="line" d="{{ line }}"/>
+    </svg>
+    {%- if walked > 0 %}
+    <svg class="walked" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" style="--walked: {{ walked | round: 2 }}%">
+      <path class="ground" d="{{ line }}V100H0Z"/>
+      <path class="line" d="{{ line }}"/>
+    </svg>
+    <span class="here" style="left: {{ walked | round: 2 }}%; --up: {{ include.elevation.here_rise | round: 4 }}"></span>
+    {%- endif %}
+    {%- for peak in include.elevation.peaks %}
+    <span class="leader" style="left: {{ peak.across | times: 100 | round: 2 }}%; --up: {{ peak.rise | round: 4 }}; --to: {{ peak.label_rise | round: 4 }}"></span>
+    <span class="dot{% if peak.across <= progress.fraction %} done{% endif %}" style="left: {{ peak.across | times: 100 | round: 2 }}%; --up: {{ peak.rise | round: 4 }}"></span>
+    <p class="peak {{ peak.side }}" style="left: {{ peak.across | times: 100 | round: 2 }}%; --up: {{ peak.label_rise | round: 4 }}"><strong>{{ peak.name | escape }}</strong><br>{{ peak.feet | grouped: 0 }} ft</p>
+    {%- endfor %}
+    <div class="cursor" hidden><p></p></div>
+  </div>
+  <p class="axis">{% for tick in include.elevation.ticks %}<span style="left: {{ tick.across | times: 100 | round: 2 }}%">{{ tick.mile | grouped: 0 }}{% if forloop.first %} mi{% endif %}</span>{% endfor %}</p>
+</section>

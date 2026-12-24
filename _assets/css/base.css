@@ -1968,3 +1968,842 @@ body.home main {
   color: var(--card-muted);
   font-size: 0.85em;
 }
+
+/* ---- Hike ---- */
+
+.hike {
+  --card-background: #f6f6f7;
+  --card-rail: #e4e4e7;
+  --card-muted: #71717a;
+  --hike: #16682a;
+  --hike-text: #16682a;
+  --hike-start: #16682a;
+  --hike-status: #0a6fd6;
+  --hike-stop: #c2570c;
+  --hike-update: #8b3fc4;
+  --hike-ahead: #a9a9b2;
+  max-width: 1056px;
+  margin: 0 auto;
+  padding: 0 16px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  box-sizing: border-box;
+}
+
+@media (prefers-color-scheme: dark) {
+  .hike {
+    --card-background: #1b1b1d;
+    --card-rail: #2c2c30;
+    --card-muted: #a1a1aa;
+    --hike: #338c4a;
+    --hike-text: #5cc277;
+    --hike-start: #5cc277;
+    --hike-status: #64b1ff;
+    --hike-stop: #ff9f5a;
+    --hike-update: #c792f0;
+    --hike-ahead: #5b5b64;
+  }
+}
+
+/* The site's name lines up with the wider page */
+body:has(.hike) > header {
+  max-width: 1056px;
+}
+
+.hike > header {
+  margin-bottom: 1.25em;
+}
+
+.hike h2 {
+  color: var(--h1-foreground);
+  font-size: 1.6em;
+  line-height: 1.2em;
+}
+
+.hike > header p {
+  margin: 0.4em 0 0;
+  color: var(--card-muted);
+  font-size: 0.85em;
+}
+
+.hike .pill {
+  margin-right: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--card-background);
+  color: var(--hike-text);
+  font-weight: var(--bold-font-weight);
+}
+
+.hike .pill.sample {
+  color: var(--card-muted);
+}
+
+/* No hike on: a map with nobody on it, and nothing else on the page */
+
+body:has(.hike.none) > header {
+  display: none;
+}
+
+.hike.none {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-width: none;
+  padding: 48px;
+  padding-bottom: max(48px, env(safe-area-inset-bottom));
+  overflow: auto;
+}
+
+.hike.none svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+/* Quieter behind the words */
+.hike.none:before {
+  content: "";
+  position: fixed;
+  z-index: 1;
+  inset: 50% 0 0;
+  background: linear-gradient(to bottom, transparent, var(--body-background) 75%);
+  opacity: 0.8;
+}
+
+.hike.none .contours {
+  stroke: var(--card-rail);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.hike.none .trail {
+  stroke: var(--hike-ahead);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 11;
+}
+
+.hike.none .message {
+  position: relative;
+  z-index: 2;
+  max-width: 26em;
+}
+
+.hike.none .message p {
+  margin: 0.6em 0 0;
+}
+
+@media (max-width: 600px) {
+  .hike.none {
+    padding: 28px 24px;
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+  }
+}
+
+.hike .tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: 16px;
+}
+
+.hike .tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 150px;
+  box-sizing: border-box;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--card-background);
+  font-size: 0.85em;
+  line-height: 1.5em;
+}
+
+.hike .tile p {
+  margin: 0;
+}
+
+.hike .tile h3 {
+  color: var(--card-muted);
+  font-size: 0.9em;
+  font-weight: var(--semibold-font-weight);
+  line-height: 1.3em;
+}
+
+.hike .big {
+  margin-top: auto !important;
+  padding-top: 0.4em;
+  color: var(--h1-foreground);
+  font-size: 1.9em;
+  font-weight: var(--bold-font-weight);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.2em;
+  white-space: nowrap;
+}
+
+.hike .big small {
+  margin: 0;
+  color: var(--card-muted);
+  font-size: 0.5em;
+  letter-spacing: 0;
+  line-height: 1em;
+}
+
+.hike .sub {
+  color: var(--card-muted);
+  font-size: 0.9em;
+}
+
+/* The map: two drawings of the trail, with a live map over them */
+
+.hike .map {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.hike .map input {
+  position: absolute;
+  opacity: 0;
+}
+
+.hike .map > svg {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: none;
+}
+
+.hike .map #map-nearby:checked ~ .nearby,
+.hike .map #map-trail:checked ~ .trail {
+  display: block;
+}
+
+.hike .map > svg path {
+  fill: none;
+  stroke: var(--hike-ahead);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 7;
+}
+
+.hike .map > svg path.walked {
+  stroke: var(--hike);
+  stroke-width: 10;
+}
+
+.hike .map .dot {
+  fill: var(--card-background);
+  stroke: var(--hike-status);
+  stroke-width: 5;
+}
+
+.hike .map .dot.start {
+  stroke: var(--hike-start);
+}
+.hike .map .dot.stop {
+  stroke: var(--hike-stop);
+}
+.hike .map .dot.hike_update {
+  stroke: var(--hike-update);
+}
+
+.hike .map .here {
+  fill: var(--hike);
+  stroke: #fff;
+  stroke-width: 6;
+  pointer-events: none;
+}
+
+/* The live map, over the drawings once it has loaded. Light, unless there are
+   dark tiles for it too. */
+.hike .map .live {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.hike .map.is-live .live {
+  visibility: visible;
+}
+
+.hike .map.is-live > svg {
+  visibility: hidden;
+}
+
+.hike .map .credit {
+  display: none;
+  position: absolute;
+  right: 12px;
+  bottom: 6px;
+  border: 0;
+  color: #595959;
+  font-size: 11px;
+  text-shadow:
+    0 0 3px #f6f3ea,
+    0 0 3px #f6f3ea;
+}
+
+.hike .map.is-live .credit {
+  display: block;
+}
+
+/* Round buttons: one for the view that isn't showing, then zooming, which
+   only the live map can do */
+.hike .map label,
+.hike .map button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  color: #111;
+  cursor: pointer;
+}
+
+.hike .map button {
+  display: none;
+}
+
+.hike .map.is-live button {
+  display: flex;
+}
+
+.hike .map.is-dark label,
+.hike .map.is-dark button {
+  background: rgba(72, 74, 80, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  color: #f4f4f5;
+}
+
+.hike .map.is-dark .credit {
+  color: #b4b5b9;
+  text-shadow:
+    0 0 3px #2e3135,
+    0 0 3px #2e3135;
+}
+
+.hike .map .zoom-in {
+  top: 60px;
+}
+
+.hike .map .zoom-out {
+  top: 108px;
+}
+
+/* A short trail always shows whole, so there's no button above them. */
+.hike .map:not(:has(label)) .zoom-in {
+  top: 12px;
+}
+
+.hike .map:not(:has(label)) .zoom-out {
+  top: 60px;
+}
+
+.hike .map button:focus-visible {
+  outline: 2px solid var(--link-foreground);
+}
+
+.hike .map label svg,
+.hike .map button svg {
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.hike .map #map-nearby:checked ~ label[for="map-nearby"],
+.hike .map #map-trail:checked ~ label[for="map-trail"] {
+  display: none;
+}
+
+.hike .map input:focus-visible ~ label {
+  outline: 2px solid var(--link-foreground);
+}
+
+/* Down the side for a trail that goes north or south, with three numbers a
+   row beside it. */
+.hike .tall .map {
+  grid-row: span var(--rows);
+}
+
+/* Across the top for one that goes east or west, beside the progress. The
+   numbers are two a row, beside the latest check-in. */
+.hike .wide .map {
+  grid-column: span 3;
+  min-height: 320px;
+}
+
+.hike .wide .progress {
+  order: -1;
+}
+
+.hike .wide .map {
+  order: -2;
+}
+
+.hike .wide .latest {
+  grid-row: span var(--rows);
+}
+
+/* The last number fills whatever is left of its row. The map, the latest
+   check-in and the progress come first, so numbers start at the fourth. */
+.hike .tall .tile:last-child:nth-child(3n + 4) {
+  grid-column: span 3;
+}
+
+.hike .tall .tile:last-child:nth-child(3n + 5),
+.hike .wide .tile:last-child:nth-child(2n + 4):not(.elevation) {
+  grid-column: span 2;
+}
+
+.hike .latest,
+.hike .elevation {
+  grid-column: span 2;
+}
+
+/* All the way across, under a map that is too */
+.hike .tiles.wide .elevation {
+  grid-column: 1 / -1;
+}
+
+/* Two numbers a row, and an odd one out before the elevation */
+.hike .wide .climbed:nth-child(2n) {
+  grid-column: span 2;
+}
+
+.hike .latest .when {
+  margin-top: 0.6em;
+  color: var(--card-muted);
+}
+
+.hike .latest .comment {
+  margin: 0.5em 0 0.8em;
+  color: var(--h1-foreground);
+  font-size: 1.35em;
+  line-height: 1.4em;
+}
+
+.hike .latest .vitals {
+  margin-top: auto;
+}
+
+.hike .vitals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+
+.hike .vitals span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hike .vitals svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.hike strong.start {
+  color: var(--hike-start);
+}
+.hike strong.status {
+  color: var(--hike-status);
+}
+.hike strong.stop {
+  color: var(--hike-stop);
+}
+.hike strong.hike_update {
+  color: var(--hike-update);
+}
+
+.hike .progress {
+  align-items: center;
+  text-align: center;
+}
+
+.hike .progress h3 {
+  align-self: flex-start;
+}
+
+.hike .progress svg {
+  width: 100%;
+  max-width: 150px;
+  margin: 8px 0 10px;
+}
+
+.hike .progress circle {
+  fill: none;
+  stroke: var(--card-rail);
+  stroke-linecap: round;
+  stroke-width: 14;
+}
+
+.hike .progress circle.done {
+  stroke: var(--hike);
+}
+
+.hike .progress text {
+  fill: var(--h1-foreground);
+  font-size: 30px;
+  font-weight: var(--bold-font-weight);
+}
+
+.hike .bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 32px;
+  margin-top: 8px;
+}
+
+.hike .bars span {
+  flex: 1;
+  min-height: 2px;
+  border-radius: 3px;
+  background: var(--hike);
+}
+
+.hike .bars span.empty {
+  background: var(--card-rail);
+}
+
+.hike .bars span.zero {
+  background: var(--card-muted);
+}
+
+/* The height of the line, with room above it for a label on the highest. The
+   server places the labels for a line 120px tall: see `Page.elevation`. */
+.hike .profile {
+  position: relative;
+  height: 120px;
+  margin: auto 0 8px;
+  padding-top: 36px;
+  box-sizing: content-box;
+}
+
+.hike .profile > * {
+  position: absolute;
+}
+
+.hike .profile svg {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 120px;
+  overflow: visible;
+}
+
+.hike .profile .ground {
+  fill: var(--card-muted);
+  opacity: 0.15;
+}
+
+.hike .profile .line {
+  fill: none;
+  stroke: var(--card-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.hike .profile .walked {
+  clip-path: inset(-2px calc(100% - var(--walked)) 0 -2px);
+}
+
+.hike .profile .walked .ground {
+  fill: var(--hike);
+  opacity: 0.35;
+}
+
+.hike .profile .walked .line {
+  stroke: var(--hike);
+}
+
+.hike .profile .here,
+.hike .profile .dot,
+.hike .profile .peak {
+  bottom: calc(var(--up) * 120px);
+}
+
+.hike .profile .here {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--card-background);
+  border-radius: 50%;
+  background: var(--hike);
+  transform: translate(-50%, 50%);
+}
+
+/* From a label down to its peak, when it's not right above it */
+.hike .profile .leader {
+  bottom: calc(var(--up) * 120px);
+  width: 1px;
+  height: calc((var(--to) - var(--up)) * 120px + 4px);
+  background: var(--card-muted);
+  opacity: 0.5;
+  transform: translateX(-50%);
+}
+
+.hike .profile .dot {
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--card-muted);
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, 50%);
+}
+
+.hike .profile .dot.done {
+  border-color: var(--hike);
+}
+
+.hike .profile .peak {
+  margin: 0;
+  color: var(--card-muted);
+  font-size: 10.5px;
+  line-height: 13px;
+  text-align: center;
+  white-space: nowrap;
+  transform: translate(-50%, -6px);
+}
+
+.hike .profile .peak strong {
+  color: var(--h1-foreground);
+}
+
+.hike .profile .peak.after {
+  text-align: left;
+  transform: translate(0, -6px);
+}
+
+.hike .profile .peak.before {
+  text-align: right;
+  transform: translate(-100%, -6px);
+}
+
+.hike .profile .cursor {
+  bottom: 0;
+  height: 120px;
+  border-left: 1px solid var(--card-muted);
+  pointer-events: none;
+}
+
+.hike .profile .cursor p {
+  position: absolute;
+  bottom: 100%;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--h1-foreground);
+  color: var(--card-background);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(var(--shift));
+}
+
+.hike .elevation p.axis {
+  position: relative;
+  height: 14px;
+  color: var(--card-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+}
+
+.hike .elevation .axis span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.hike .elevation .axis span:first-child {
+  transform: none;
+}
+
+/* From the bottom of the chart down to the number */
+.hike .elevation .axis span:before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  width: 1px;
+  height: 6px;
+  background: var(--card-muted);
+  opacity: 0.6;
+}
+
+.hike .elevation .axis span:first-child:before {
+  left: 0;
+}
+
+/* Every check-in, by day: the timeline from `/plan`, with days for months */
+
+.hike .log {
+  max-width: 768px;
+  margin: 3em auto 0;
+}
+
+.hike .log h2 {
+  margin-bottom: 1.5em;
+  font-size: 1.3em;
+}
+
+/* The hike starts at the bottom, so the rail does too. */
+.hike .log ol.timeline:after,
+.hike .log ol.timeline ol.timeline:before {
+  display: none;
+}
+
+/* And it stops at the last dot, the first check-in, or its day when that's
+   closed. The days around it have rails of their own behind this one, so the
+   rest is covered rather than left out, a little wider than the rail. */
+.hike .log ol.timeline > li.month:last-child > details > ol.events > li:last-child:before,
+.hike .log ol.timeline > li.month:last-child:has(> details:not([open])):before {
+  --rail: 15px;
+  left: 5px;
+  width: 4px;
+  background:
+    linear-gradient(var(--plan-rail), var(--plan-rail)) 1px 0 / 2px var(--rail) no-repeat,
+    var(--body-background);
+}
+
+.hike .log ol.timeline > li.month:last-child:has(> details:not([open])):before {
+  --rail: calc(100% - 10px);
+}
+
+/* The earlier days, pulled back out to the rail they're folded into */
+.hike .log ol.timeline ol.timeline {
+  margin: 0 0 0 -32px;
+}
+
+.hike .log h3 strong {
+  color: var(--h1-foreground);
+}
+
+/* After the line, at the end of the row */
+.hike .log h3 .miles {
+  order: 1;
+  color: var(--card-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hike .log ol.events > li {
+  --type-background: color-mix(in srgb, var(--type) 14%, transparent);
+  scroll-margin-top: 24px;
+}
+
+.hike .log ol.events > li.start {
+  --type: var(--hike-start);
+}
+.hike .log ol.events > li.status {
+  --type: var(--hike-status);
+}
+.hike .log ol.events > li.stop {
+  --type: var(--hike-stop);
+}
+.hike .log ol.events > li.hike_update {
+  --type: var(--hike-update);
+}
+
+.hike .log li.day .meta {
+  padding-right: 0;
+}
+
+.hike .log .card p.comment {
+  color: var(--h1-foreground);
+  font-size: 0.95em;
+}
+
+/* The one a dot on the map was clicked for */
+.hike .log li:target .card {
+  border-radius: 4px;
+  background: var(--card-background);
+  box-shadow: 0 0 0 8px var(--card-background);
+}
+
+.hike > footer {
+  margin: 4em 0 3em;
+  color: var(--card-muted);
+  font-size: 0.75em;
+  text-align: center;
+}
+
+.hike > footer p {
+  margin: 0;
+}
+
+.hike > footer a {
+  color: var(--card-muted);
+}
+
+@media all and (max-width: 899px) {
+  .hike .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .hike .tiles .latest,
+  .hike .tiles .map {
+    grid-column: span 2;
+    grid-row: auto;
+  }
+
+  .hike .tiles .latest {
+    order: -3;
+  }
+
+  .hike .tiles .map {
+    order: -2;
+    height: 440px;
+  }
+
+  .hike .tiles.wide .map {
+    height: 300px;
+    min-height: 0;
+  }
+
+  .hike .tiles .progress {
+    grid-row: span 2;
+    justify-content: space-between;
+  }
+
+  /* Two numbers beside the progress, then two a row. */
+  .hike .tiles .tile:last-child {
+    grid-column: auto;
+  }
+
+  .hike .tiles .tile:last-child:nth-child(2n + 4),
+  .hike .tiles .climbed:nth-child(2n),
+  .hike .tiles .elevation {
+    grid-column: span 2;
+  }
+
+  .hike .tile {
+    min-height: 130px;
+    padding: 16px;
+  }
+
+  .hike .tile.map {
+    padding: 0;
+  }
+}

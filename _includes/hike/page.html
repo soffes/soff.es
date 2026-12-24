@@ -1,0 +1,169 @@
+{%- comment %} A hike: `include.hike`, as the Blazes server describes it. With
+`include.is_sample`, it says it isn't a real one. {% endcomment %}
+{%- assign hike = include.hike %}
+{%- assign progress = hike.progress %}
+{%- assign latest = hike.check_ins.first %}
+{%- assign log = hike | hike_log %}
+{%- assign last_day = log.first %}
+{%- comment %} The date where it was made. `occurred_at` is UTC, which is
+already tomorrow by the evening. {% endcomment %}
+{%- assign latest_day = hike.days | where: "number", latest.day | first %}
+{%- assign latest_date = latest_day.date | default: latest.occurred_at %}
+{%- assign percent = progress.fraction | times: 100 %}
+<div class="hike">
+  <header>
+    <h2>{{ hike.trail.name | escape }}</h2>
+    <p>{% if include.is_sample %}<span class="pill sample">Sample</span> {% endif %}<span class="pill {{ hike.state.code }}">{{ hike.state.title }}</span> {{ hike.trail.direction }}{% if latest %} &middot; Checked in <time datetime="{{ latest.occurred_at }}" data-relative>{{ latest_date | date: "%b %-d" }}</time>{% endif %}</p>
+  </header>
+
+  {%- comment %} How many places the numbers take up, for the map and the latest
+  check-in to be as many rows tall as the numbers beside them. The elevation
+  takes two, or a row of its own under a wide map, and what's been climbed one. {% endcomment %}
+  {%- if progress.is_short %}{% assign numbers = 3 %}{% else %}{% assign numbers = 6 %}{% endif %}
+  {%- assign is_wide = hike | is_wide %}
+  {%- if hike.elevation %}{% if is_wide %}{% assign numbers = numbers | plus: 1 %}{% else %}{% assign numbers = numbers | plus: 3 %}{% endif %}{% endif %}
+  <div class="tiles {% if is_wide %}wide{% else %}tall{% endif %}" style="--rows: {% if is_wide %}{{ numbers | divided_by: 2.0 | ceil }}{% else %}{{ numbers | divided_by: 3.0 | ceil | plus: 1 }}{% endif %}">
+    <section class="tile map">
+      {%- assign nearby = hike | nearby_map %}
+      {%- assign trail = hike | trail_map %}
+      {%- if nearby %}
+      <input type="radio" name="map" id="map-nearby" aria-label="Zoom to here" checked>
+      {%- endif %}
+      <input type="radio" name="map" id="map-trail" aria-label="Show the whole trail"{% unless nearby %} checked{% endunless %}>
+      {%- if nearby %}
+      {% include hike/map.html map=nearby name="nearby" label="Map of the last couple of days" %}
+      {%- endif %}
+      {% include hike/map.html map=trail name="trail" label="Map of the whole trail" %}
+      <div class="live"></div>
+      {%- if nearby %}
+      <label for="map-trail" title="Show the whole trail">{% include icons/route.svg %}</label>
+      <label for="map-nearby" title="Zoom to here">{% include icons/scope.svg %}</label>
+      {%- endif %}
+      <button type="button" class="zoom-in" title="Zoom in">{% include icons/plus.svg %}</button>
+      <button type="button" class="zoom-out" title="Zoom out">{% include icons/minus.svg %}</button>
+      <a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+    </section>
+
+    <section class="tile latest">
+      <h3>Latest Check-In</h3>
+      {%- if latest %}
+      <p class="when"><strong class="{{ latest.kind }}">{{ latest.title | escape }}</strong> {{ latest_date | date: "%b %-d" }}, {{ latest.local_time }}{% if latest.mile %} &middot; Mile {{ latest.mile | grouped }}{% endif %}{% if latest.elevation_feet %} &middot; {{ latest.elevation_feet | grouped: 0 }} ft{% endif %}</p>
+      {%- if latest.comment %}
+      <p class="comment">{{ latest.comment | comment_html }}</p>
+      {%- endif %}
+      {% include hike/vitals.html check_in=latest %}
+      {%- else %}
+      <p class="comment">Not on the trail yet. Check-ins will show up here.</p>
+      {%- endif %}
+    </section>
+
+    <section class="tile progress">
+      <h3>Progress</h3>
+      <svg viewBox="0 0 160 160" role="img" aria-label="{{ percent | round: 1 }}% done">
+        <circle class="track" cx="80" cy="80" r="68"/>
+        {% if percent > 0 %}<circle class="done" cx="80" cy="80" r="68" pathLength="100" stroke-dasharray="{{ percent | round: 2 }} 100" transform="rotate(-90 80 80)"/>{% endif %}
+        <text x="80" y="91" text-anchor="middle">{{ percent | round: 1 }}%</text>
+      </svg>
+      <p><strong>{{ progress.miles | grouped }}</strong> of {{ hike.trail.length_miles | grouped: 0 }} mi</p>
+      <p class="sub">{{ progress.remaining_miles | grouped }} mi to go</p>
+    </section>
+
+    <section class="tile">
+      <h3>Day</h3>
+      <p class="big">{{ progress.day | default: "–" }}</p>
+      <p class="sub">{% if hike.days.first %}Started {{ hike.days.first.date | date: "%b %-d" }}{% else %}Not started{% endif %}</p>
+    </section>
+
+    <section class="tile">
+      <h3>{% if last_day %}{{ last_day.date | date: "%b %-d" }}{% else %}Last Day{% endif %}</h3>
+      <p class="big">{% if last_day.miles %}{{ last_day.miles | grouped }}{% else %}–{% endif %} <small>mi</small></p>
+      <p class="sub">{% if last_day.is_zero %}Zero day{% elsif last_day.climb_feet %}{{ last_day.climb_feet | grouped: 0 }} ft climbed{% else %}Latest day hiked{% endif %}</p>
+    </section>
+
+    {%- unless progress.is_short %}
+    <section class="tile">
+      <h3>Longest Day</h3>
+      <p class="big">{% if progress.longest_day %}{{ progress.longest_day.miles | grouped }}{% else %}–{% endif %} <small>mi</small></p>
+      <p class="sub">{% if progress.longest_day %}{{ progress.longest_day.date | date: "%b %-d" }}{% else %}Not started{% endif %}</p>
+    </section>
+    {%- endunless %}
+
+    <section class="tile pace">
+      <h3>7-Day Pace</h3>
+      <p class="big">{% if progress.recent_pace_miles %}{{ progress.recent_pace_miles | grouped }}{% else %}–{% endif %} <small>mi/day</small></p>
+      {%- assign bars = hike.pace_days | pace_bars %}
+      <div class="bars" role="img" aria-label="Miles each of the last 7 days">
+        {%- for bar in bars %}
+        <span style="height: {{ bar.height }}%"{% if bar.date %}{% if bar.is_zero %} class="zero"{% endif %} title="{{ bar.date | date: "%b %-d" }}: {{ bar.miles | grouped }} mi"{% else %} class="empty"{% endif %}></span>
+        {%- endfor %}
+      </div>
+    </section>
+
+    {%- unless progress.is_short %}
+    <section class="tile">
+      <h3>Finish</h3>
+      <p class="big">{% if progress.projected_finish %}{{ progress.projected_finish | date: "%b %-d" }}{% else %}–{% endif %}</p>
+      <p class="sub">{% if progress.projected_finish %}At this pace{% else %}Not enough days yet{% endif %}</p>
+    </section>
+    {%- endunless %}
+
+    {%- unless progress.is_short %}
+    <section class="tile">
+      <h3>Zero Days</h3>
+      <p class="big">{% if hike.days.first %}{{ progress.zero_days }}{% else %}–{% endif %}</p>
+      <p class="sub">Days with no miles</p>
+    </section>
+    {%- endunless %}
+
+    {%- if hike.elevation %}
+    <section class="tile climbed">
+      <h3>Total Climbed</h3>
+      <p class="big">{{ progress.elevation_gain_feet | grouped: 0 }} <small>ft</small></p>
+      <p class="sub">of {{ hike.elevation.climb_feet | grouped: 0 }} ft</p>
+    </section>
+
+    {% include hike/elevation.html elevation=hike.elevation %}
+    {%- endif %}
+  </div>
+
+  {%- if log.size > 0 %}
+  {%- comment %} The same timeline as `/plan`, and its styles. {% endcomment %}
+  <div class="log plan">
+    <h2>Check-Ins</h2>
+    <ol class="timeline">
+      {%- for day in log limit: 7 %}
+      {% include hike/day.html day=day %}
+      {%- endfor %}
+      {%- if log.size > 7 %}
+      {%- assign earlier = log.size | minus: 7 %}
+      <li class="month">
+        <details>
+          <summary>
+            <h3><span class="toggle" aria-hidden="true"></span>{{ earlier }} earlier {% if earlier == 1 %}day{% else %}days{% endif %}</h3>
+          </summary>
+          <ol class="timeline">
+            {%- for day in log offset: 7 %}
+            {% include hike/day.html day=day %}
+            {%- endfor %}
+          </ol>
+        </details>
+      </li>
+      {%- endif %}
+    </ol>
+  </div>
+  {%- endif %}
+
+  <footer>
+    {{ hike.credit | trail_credit }}
+    {%- if hike.tiles_url %}
+    <p>Map © OpenStreetMap contributors. Elevation: USGS, NOAA, INEGI, Government of Canada.</p>
+    {%- endif %}
+    {% include footer.html %}
+  </footer>
+</div>
+<script src="{% ministamp _assets/js/hike.js /assets/js/hike.js %}"></script>
+{%- if hike.tiles_url %}
+<script type="application/json" id="hike-map">{{ hike | map_json }}</script>
+<link rel="stylesheet" href="{% ministamp _assets/js/hike-map.css /assets/css/hike-map.css %}">
+<script type="module" src="{% ministamp _assets/js/hike-map.js /assets/js/hike-map.js %}" data-worker="{% ministamp _assets/js/maplibre-gl-worker.js /assets/js/maplibre-gl-worker.js %}"></script>
+{%- endif %}

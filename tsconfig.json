@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "target": "es2019",
+    "lib": ["es2020", "dom", "dom.iterable"],
     "module": "none",
     "sourceMap": false,
     "outDir": "./_assets/js",
@@ -9,5 +10,8 @@
   },
   "include": [
     "./ts/**/*"
+  ],
+  "exclude": [
+    "./ts/map"
   ]
 }

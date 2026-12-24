@@ -109,6 +109,33 @@ task :tools do
   end
 end
 
+# The trails' maps are too big to keep here. On the site they come from a bucket,
+# and this stands in for that: the browser reads pieces of one big file, from
+# another address.
+desc "Serve the trails' maps for /hike and /pct"
+task :tiles do
+  require "webrick"
+
+  directory = ENV.fetch("TILES", File.join(__dir__, "../mono/Apps/Blazes/data/build"))
+  abort "There's no pct.pmtiles in #{directory}" unless File.file?(File.join(directory, "pct.pmtiles"))
+
+  server = WEBrick::HTTPServer.new(
+    Port: 4003,
+    BindAddress: "127.0.0.1",
+    DocumentRoot: directory,
+    AccessLog: [],
+    Logger: WEBrick::Log.new(File::NULL),
+    RequestCallback: lambda do |_request, response|
+      response["Access-Control-Allow-Origin"] = "*"
+      response["Access-Control-Expose-Headers"] = "ETag"
+    end
+  )
+  trap("INT") { server.shutdown }
+  trap("TERM") { server.shutdown }
+  puts "Maps on http://localhost:4003 -- ^C to stop."
+  server.start
+end
+
 namespace :lint do
   desc "Lint Ruby"
   task :ruby do

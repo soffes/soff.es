@@ -1,0 +1,11 @@
+---
+title: Pacific Crest Trail
+layout: default
+sitemap: false
+noindex: true
+is_footer_hidden: true
+---
+
+{%- comment %} The same page as `/hike`, with ten made-up days on the PCT from
+`_data/pct.json`, to see it full when there's no hike. {% endcomment %}
+{% include hike/page.html hike=site.data.pct is_sample=true %}
